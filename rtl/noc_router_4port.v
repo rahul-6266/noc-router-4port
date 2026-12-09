@@ -104,7 +104,7 @@ module noc_router_4port #(
 
                     if (found) begin
                         out_valid[p] <= 1'b1;
-                        out_data[(p+1)*DATA_WIDTH-1 : p*DATA_WIDTH] <= fifo_mem[win_port][win_vc][rd_ptr[win_port][win_vc]];
+                        out_data[p*DATA_WIDTH +: DATA_WIDTH] <= fifo_mem[win_port][win_vc][rd_ptr[win_port][win_vc]];
                         vc_pop_en[win_vc][win_port] = 1'b1;
                         rr_ptr[p] <= win_port + 2'd1;
                     end
