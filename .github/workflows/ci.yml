@@ -2,12 +2,12 @@ name: NoC Router CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, gen-waveforms]
   pull_request:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
@@ -22,3 +22,19 @@ jobs:
         run: |
           iverilog -g2012 -Wall -o sim_noc.vvp rtl/noc_router_4port.v tb/noc_router_tb.sv
           vvp sim_noc.vvp
+      - name: Render Genuine VCD Waveform
+        run: |
+          python3 -m pip install --quiet vcdvcd matplotlib
+          python3 scripts/render_waveform.py noc_router_tb.vcd docs/waveforms/noc_router_arbitration.png
+      - name: Upload Waveform Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: noc-router-waveform
+          path: docs/waveforms/noc_router_arbitration.png
+      - name: Commit Waveform to Branch
+        if: github.ref_name == 'gen-waveforms' && !contains(github.event.head_commit.message, '[skip ci]')
+        run: |
+          git config user.name "R Rahul"
+          git config user.email "rahul-6266@users.noreply.github.com"
+          git add docs/waveforms/noc_router_arbitration.png
+          git diff --staged --quiet || (git commit -m "Add genuine NoC router simulation waveform [skip ci]" && git push)
