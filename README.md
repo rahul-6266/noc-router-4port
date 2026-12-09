@@ -44,6 +44,14 @@ iverilog -g2012 -Wall -o sim_noc.vvp rtl/noc_router_4port.v tb/noc_router_tb.sv 
 - **Verilator Lint:** 0 warnings/errors.
 - **Simulation:** `ALL NOC ROUTER TESTS PASSED (120/120 pkts in 67 cycles, N=30 E=30 S=30 W=30)`.
 
+## Simulation Waveforms
+
+![4-Port NoC Router Packet Injection and Arbitration Waveform](docs/waveforms/noc_router_arbitration.png)
+
+*Captured from genuine Icarus Verilog simulation (`noc_router_tb.vcd`, `20.0–200.0 ns` window):*
+- **Packet Injection:** After `rst_n` release (`30 ns`), alternating input ports (`in_valid = 0xA` / `0x5`) inject 32-bit flits on `in_data[127:0]` with `in_ready = 0xF`.
+- **XY Routing & Output Arbitration:** Packets route through the VC0/VC1 input FIFOs and round-robin arbiter to `out_valid[3:0]` / `out_data[127:0]`, while `out_ready` backpressure (`0x5` at `110–120`, `140–150`, `160–170 ns`) holds stalled output ports without packet loss.
+
 ## 11. Known Limitations
 - Assumes deterministic XY routing on a 2D mesh with non-blocking egress sinks; single-flit packet format (`DATA_WIDTH=32`) without multi-flit wormhole tail tracking.
 
