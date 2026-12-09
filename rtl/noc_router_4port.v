@@ -60,6 +60,7 @@ module noc_router_4port #(
     reg [1:0] cand_p;
 
     always @(*) begin
+        cand_p = 2'd0;
         vc_pop_en[0] = 4'b0000;
         vc_pop_en[1] = 4'b0000;
         for (ap = 0; ap < NUM_PORTS; ap = ap + 1) begin
