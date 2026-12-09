@@ -51,14 +51,40 @@ module noc_router_4port #(
         end
     endfunction
 
-    integer p, v, k;
-    reg [3:0]            vc_pop_en [0:1];
-    reg [1:0]            win_port;
-    reg                  win_vc;
-    reg                  found;
-    reg [1:0]            cand_p;
-    reg [DATA_WIDTH-1:0] head_pkt;
+    reg [3:0] vc_pop_en [0:1];
+    reg       grant_valid [0:NUM_PORTS-1];
+    reg [1:0] grant_port  [0:NUM_PORTS-1];
+    reg       grant_vc    [0:NUM_PORTS-1];
 
+    integer ap, av, ak;
+    reg [1:0] cand_p;
+
+    always @(*) begin
+        vc_pop_en[0] = 4'b0000;
+        vc_pop_en[1] = 4'b0000;
+        for (ap = 0; ap < NUM_PORTS; ap = ap + 1) begin
+            grant_valid[ap] = 1'b0;
+            grant_port[ap]  = 2'd0;
+            grant_vc[ap]    = 1'b0;
+            if (!out_valid[ap] || out_ready[ap]) begin
+                for (ak = 0; ak < NUM_PORTS; ak = ak + 1) begin
+                    cand_p = rr_ptr[ap] + ak[1:0];
+                    for (av = 0; av < NUM_VCS; av = av + 1) begin
+                        if (!grant_valid[ap] && (fifo_cnt[cand_p][av] > 0) && !vc_pop_en[av][cand_p]) begin
+                            if (route_xy(fifo_mem[cand_p][av][rd_ptr[cand_p][av]][DATA_WIDTH-1 : DATA_WIDTH-4]) == ap[1:0]) begin
+                                grant_valid[ap]            = 1'b1;
+                                grant_port[ap]             = cand_p;
+                                grant_vc[ap]               = av[0];
+                                vc_pop_en[av[0]][cand_p]   = 1'b1;
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    integer p, v, k;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             out_valid <= 4'b0000;
@@ -75,39 +101,13 @@ module noc_router_4port #(
                 end
             end
         end else begin
-            vc_pop_en[0] = 4'b0000;
-            vc_pop_en[1] = 4'b0000;
-
             for (p = 0; p < NUM_PORTS; p = p + 1) begin
-                if (out_valid[p] && out_ready[p]) begin
+                if (grant_valid[p]) begin
+                    out_valid[p] <= 1'b1;
+                    out_data[p*DATA_WIDTH +: DATA_WIDTH] <= fifo_mem[grant_port[p]][grant_vc[p]][rd_ptr[grant_port[p]][grant_vc[p]]];
+                    rr_ptr[p] <= grant_port[p] + 2'd1;
+                end else if (out_valid[p] && out_ready[p]) begin
                     out_valid[p] <= 1'b0;
-                end
-
-                if (!out_valid[p] || out_ready[p]) begin
-                    found    = 1'b0;
-                    win_port = 2'd0;
-                    win_vc   = 1'b0;
-
-                    for (k = 0; k < NUM_PORTS; k = k + 1) begin
-                        cand_p = rr_ptr[p] + k[1:0];
-                        for (v = 0; v < NUM_VCS; v = v + 1) begin
-                            if (!found && (fifo_cnt[cand_p][v] > 0)) begin
-                                head_pkt = fifo_mem[cand_p][v][rd_ptr[cand_p][v]];
-                                if (route_xy(head_pkt[DATA_WIDTH-1 : DATA_WIDTH-4]) == p[1:0]) begin
-                                    found    = 1'b1;
-                                    win_port = cand_p;
-                                    win_vc   = v[0];
-                                end
-                            end
-                        end
-                    end
-
-                    if (found) begin
-                        out_valid[p] <= 1'b1;
-                        out_data[p*DATA_WIDTH +: DATA_WIDTH] <= fifo_mem[win_port][win_vc][rd_ptr[win_port][win_vc]];
-                        vc_pop_en[win_vc][win_port] = 1'b1;
-                        rr_ptr[p] <= win_port + 2'd1;
-                    end
                 end
             end
 
