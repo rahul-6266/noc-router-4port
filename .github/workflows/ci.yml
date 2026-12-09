@@ -1,0 +1,24 @@
+name: NoC Router CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Icarus Verilog and Verilator
+        run: sudo apt-get update && sudo apt-get install -y iverilog verilator
+      - name: Lint RTL with Verilator
+        run: verilator --lint-only -Wall rtl/noc_router_4port.v
+      - name: Simulate 4-Port NoC Router
+        run: |
+          iverilog -g2012 -Wall -o sim_noc.vvp rtl/noc_router_4port.v tb/noc_router_tb.sv
+          vvp sim_noc.vvp
